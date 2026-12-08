@@ -18,6 +18,11 @@ export interface SaveData {
   unlocked: string[];
   /** Personal bests per level id. */
   best: Record<string, BestEntry>;
+  /**
+   * Set while the judge "unlock all" switch is on: the levels the player had
+   * really earned, so pressing U again can lock the rest back up.
+   */
+  earned?: string[];
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
@@ -69,6 +74,7 @@ export class SaveManager {
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      ...(Array.isArray(raw.earned) ? { earned: [...new Set([...DEFAULT_UNLOCKED, ...raw.earned])] } : {}),
     };
   }
 
@@ -86,6 +92,7 @@ export class SaveManager {
       version: this.data.version,
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
+      ...(this.data.earned ? { earned: [...this.data.earned] } : {}),
     };
   }
 
@@ -94,6 +101,11 @@ export class SaveManager {
   }
 
   unlock(levelId: string): void {
+    // Levels beaten while everything is unlocked still count as earned.
+    if (this.data.earned && !this.data.earned.includes(levelId)) {
+      this.data.earned.push(levelId);
+      this.persist();
+    }
     if (this.isUnlocked(levelId)) return;
     this.data.unlocked.push(levelId);
     this.persist();
@@ -109,6 +121,27 @@ export class SaveManager {
       }
     }
     if (changed) this.persist();
+  }
+
+  /** True while the judge switch has every level unlocked. */
+  get allUnlocked(): boolean {
+    return !!this.data.earned;
+  }
+
+  /**
+   * Judge switch (the U key). First press unlocks every level; the next press
+   * locks them again, back to what the player had earned. Returns the new state.
+   */
+  toggleAllUnlocked(levelIds: string[]): boolean {
+    if (this.data.earned) {
+      this.data.unlocked = [...this.data.earned];
+      delete this.data.earned;
+    } else {
+      this.data.earned = [...this.data.unlocked];
+      this.data.unlocked = [...new Set([...this.data.unlocked, ...levelIds])];
+    }
+    this.persist();
+    return this.allUnlocked;
   }
 
   bestFor(levelId: string): BestEntry | undefined {

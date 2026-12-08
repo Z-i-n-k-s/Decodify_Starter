@@ -10,42 +10,41 @@ import { TUNING_KEY } from './game';
  * See docs/TUNING.md for what each knob does and how to tune it.
  */
 export const TUNING = {
-  // TODO(workshop): tune these with the `~` panel, then paste your values here
-  // (challenge 5).
+  // Tuned for the 64 px island grid: a full jump clears ~3 tiles up, ~5 across.
   /** Downward acceleration, px/s². Arcade physics world gravity. */
-  gravity: 1900,
+  gravity: 2300,
   /** Terminal fall speed, px/s. */
-  maxFall: 900,
+  maxFall: 1150,
 
   /** Horizontal acceleration while a direction is held, px/s². */
-  runAccel: 2400,
+  runAccel: 3200,
   /** Deceleration when no direction is held on the ground, px/s². */
-  runDecel: 3000,
+  runDecel: 3800,
   /** Acceleration while airborne, px/s². Lower = floatier control. */
-  airAccel: 1700,
+  airAccel: 2300,
   /** Top running speed, px/s. */
-  maxRun: 265,
+  maxRun: 370,
 
   /** Instant upward speed applied on jump, px/s. Height ≈ v² / (2·gravity). */
-  jumpVelocity: 650,
+  jumpVelocity: 960,
   /** Multiply upward velocity by this when jump is released early. */
   jumpCut: 0.45,
   /** Grace period after leaving a ledge where a jump still works, ms. */
-  coyoteMs: 110,
+  coyoteMs: 120,
   /** How early a jump press is remembered before landing, ms. */
-  jumpBufferMs: 130,
+  jumpBufferMs: 140,
 
   /** Upward speed after stomping an enemy, px/s. */
-  stompBounce: 430,
+  stompBounce: 640,
   /** Upward speed from a spring, px/s. */
-  springVelocity: 1000,
+  springVelocity: 1420,
 
   /** Invulnerability window after taking a hit, ms. */
   invulnMs: 1200,
   /** Horizontal knockback away from the thing that hit you, px/s. */
-  knockbackX: 210,
+  knockbackX: 320,
   /** Vertical knockback when hit, px/s. */
-  knockbackY: 300,
+  knockbackY: 460,
 };
 
 export type TuningKey = keyof typeof TUNING;
@@ -66,19 +65,19 @@ export const TUNING_META: Record<TuningKey, TuningMeta> = {
   runAccel: { label: 'run accel', step: 100, min: 200, max: 6000 },
   runDecel: { label: 'run decel', step: 100, min: 200, max: 6000 },
   airAccel: { label: 'air accel', step: 100, min: 200, max: 6000 },
-  maxRun: { label: 'max run speed', step: 10, min: 60, max: 600 },
+  maxRun: { label: 'max run speed', step: 10, min: 60, max: 900 },
   jumpVelocity: {
     label: 'jump velocity',
     step: 10,
     min: 200,
-    max: 1100,
+    max: 1600,
     note: 'higher = taller jump',
   },
   jumpCut: { label: 'jump cut', step: 0.05, min: 0.1, max: 1 },
   coyoteMs: { label: 'coyote time (ms)', step: 10, min: 0, max: 300 },
   jumpBufferMs: { label: 'jump buffer (ms)', step: 10, min: 0, max: 300 },
   stompBounce: { label: 'stomp bounce', step: 10, min: 0, max: 900 },
-  springVelocity: { label: 'spring power', step: 20, min: 0, max: 1800 },
+  springVelocity: { label: 'spring power', step: 20, min: 0, max: 2400 },
   invulnMs: { label: 'invuln time (ms)', step: 100, min: 0, max: 4000 },
   knockbackX: { label: 'knockback x', step: 10, min: 0, max: 800 },
   knockbackY: { label: 'knockback y', step: 10, min: 0, max: 800 },

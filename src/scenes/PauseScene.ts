@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
+import { audio } from '@/systems/Audio';
 import { input } from '@/systems/InputManager';
+import { SoundToggle } from '@/ui/SoundToggle';
 
 /** Pause overlay. Runs above the frozen game scene. */
 export class PauseScene extends Phaser.Scene {
@@ -39,9 +41,11 @@ export class PauseScene extends Phaser.Scene {
     });
     new Button(this, GAME.WIDTH / 2, 292, 'Restart level', { onClick: () => this.restart() });
     new Button(this, GAME.WIDTH / 2, 352, 'Quit to level select', { onClick: () => this.quit() });
+    new SoundToggle(this, GAME.WIDTH / 2, 420, 26).setDepth(DEPTH.overlay);
+    audio.bindMuteKey(this);
 
     this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume      R  restart      Q  quit', {
+      .text(GAME.WIDTH / 2, 478, 'ESC / P  resume      R  restart      Q  quit      M  sound', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',

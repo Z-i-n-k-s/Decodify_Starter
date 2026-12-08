@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME, SCENES } from '@/config/game';
+import { DEPTH, GAME, LIVES, SCENES } from '@/config/game';
+import { ANIM, ART } from '@/content/assets';
 import { bus } from '@/core/EventBus';
-import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { SoundToggle } from '@/ui/SoundToggle';
 import { TouchControls } from '@/ui/TouchControls';
 
 /**
@@ -15,7 +16,8 @@ import { TouchControls } from '@/ui/TouchControls';
 export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
-  private livesText!: Phaser.GameObjects.Text;
+  private coinIcon!: Phaser.GameObjects.Sprite;
+  private hearts: Phaser.GameObjects.Image[] = [];
   private toast!: Phaser.GameObjects.Text;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
@@ -29,56 +31,62 @@ export class HudScene extends Phaser.Scene {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
 
-    this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.5)
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(DEPTH.hud - 1);
+    // Hearts, top-left: one slot per possible life, filled ones opaque.
+    this.hearts = [];
+    for (let i = 0; i < LIVES.MAX; i++) {
+      const heart = this.add
+        .image(34 + i * 44, 34, ART.heart)
+        .setDisplaySize(36, 36)
+        .setScrollFactor(0)
+        .setDepth(DEPTH.hud);
+      this.hearts.push(heart);
+    }
 
-    this.add.image(30, 27, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
-
-    this.coinsText = this.add
-      .text(48, 27, '', { fontFamily: GAME.FONT, fontSize: '18px', color: '#ffe9a8' })
-      .setOrigin(0, 0.5)
-      .setDepth(DEPTH.hud);
+    const label = {
+      fontFamily: GAME.FONT,
+      fontSize: '26px',
+      fontStyle: 'bold',
+      color: '#fff6e0',
+      stroke: '#3a2416',
+      strokeThickness: 6,
+    };
 
     this.scoreText = this.add
-      .text(136, 27, '', { fontFamily: GAME.MONO, fontSize: '14px', color: '#dbe7ff' })
+      .text(34 + LIVES.MAX * 44 + 18, 34, '', label)
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
+
+    // Coin counter, top-right next to the pause button.
+    this.coinIcon = this.add
+      .sprite(GAME.WIDTH - 236, 34, `${ANIM.coinGold}-0`)
+      .setScale(1.4)
+      .setDepth(DEPTH.hud);
+    if (this.anims.exists(ANIM.coinGold)) this.coinIcon.play(ANIM.coinGold);
+    this.coinsText = this.add
+      .text(GAME.WIDTH - 214, 34, '', label)
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.add
-      .text(GAME.WIDTH / 2, 16, level?.name ?? '', {
-        fontFamily: GAME.FONT,
-        fontSize: '17px',
-        color: '#ffffff',
-      })
+      .text(GAME.WIDTH / 2, 18, level?.name ?? '', { ...label, fontSize: '20px', strokeThickness: 5 })
       .setOrigin(0.5, 0)
-      .setDepth(DEPTH.hud)
-      .setShadow(0, 2, '#00000088', 3);
-
-    this.livesText = this.add
-      .text(GAME.WIDTH - 62, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
-      .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
     this.add
-      .text(GAME.WIDTH - 24, 27, '❚❚', {
-        fontFamily: GAME.MONO,
-        fontSize: '16px',
-        color: '#ffffff',
-      })
+      .text(GAME.WIDTH - 34, 34, '❚❚', { ...label, fontSize: '22px' })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
 
+    new SoundToggle(this, GAME.WIDTH - 86, 34);
+
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 110, '', {
         fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#ffffff',
-        backgroundColor: '#0b1220cc',
+        fontSize: '20px',
+        color: '#fff6e0',
+        backgroundColor: '#3a2416dd',
         padding: { x: 14, y: 8 },
         align: 'center',
         wordWrap: { width: 620 },
@@ -90,9 +98,16 @@ export class HudScene extends Phaser.Scene {
     this.refreshStats();
 
     this.unsubscribers.push(
-      bus.on('coins:changed', () => this.refreshStats()),
-      bus.on('score:changed', () => this.refreshStats()),
-      bus.on('lives:changed', () => this.refreshStats()),
+      bus.on('coins:changed', () => {
+        this.refreshStats();
+        this.pulse(this.coinsText);
+        this.pulse(this.coinIcon);
+      }),
+      bus.on('score:changed', () => {
+        this.refreshStats();
+        this.pulse(this.scoreText);
+      }),
+      bus.on('lives:changed', ({ lives, delta }) => this.onLivesChanged(lives, delta)),
       bus.on('toast', ({ text }) => this.showToast(text)),
     );
 
@@ -113,11 +128,57 @@ export class HudScene extends Phaser.Scene {
   }
 
   private refreshStats(): void {
-    this.coinsText.setText(`${gameState.coins}`);
-    this.scoreText.setText(`SCORE ${gameState.score}`);
-    const filled = '♥'.repeat(gameState.lives);
-    const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
-    this.livesText.setText(filled + empty);
+    this.coinsText.setText(`× ${gameState.coins}`);
+    this.scoreText.setText(`SCORE : ${gameState.score}`);
+    this.hearts.forEach((heart, i) => {
+      const full = i < gameState.lives;
+      heart.setAlpha(full ? 1 : 0.22).setTint(full ? 0xffffff : 0x2a1a1a);
+      // Slots above the starting count only appear once they are earned.
+      heart.setVisible(full || i < LIVES.START);
+    });
+  }
+
+  /** A heart pops out when lost, bounces in when gained. */
+  private onLivesChanged(lives: number, delta: number): void {
+    if (delta < 0) {
+      const lost = this.hearts[lives];
+      if (lost) {
+        const ghost = this.add
+          .image(lost.x, lost.y, ART.heart)
+          .setDisplaySize(36, 36)
+          .setDepth(DEPTH.hud + 1);
+        this.tweens.add({
+          targets: ghost,
+          y: lost.y + 40,
+          angle: 35,
+          alpha: 0,
+          scale: ghost.scale * 1.4,
+          duration: 520,
+          ease: 'Quad.easeIn',
+          onComplete: () => ghost.destroy(),
+        });
+      }
+      this.cameras.main.flash(140, 255, 60, 60, false);
+      this.cameras.main.shake(120, 0.006);
+    }
+    this.refreshStats();
+    if (delta > 0) {
+      const gained = this.hearts[lives - 1];
+      if (gained) {
+        const base = gained.scale;
+        gained.setScale(base * 0.2);
+        this.tweens.add({ targets: gained, scale: base, duration: 380, ease: 'Back.easeOut' });
+      }
+    }
+  }
+
+  private pulse(target: Phaser.GameObjects.Components.Transform & Phaser.GameObjects.GameObject): void {
+    const t = target as unknown as Phaser.GameObjects.Text;
+    this.tweens.killTweensOf(t);
+    const base = t.getData('baseScale') ?? t.scaleX;
+    t.setData('baseScale', base);
+    t.setScale(base * 1.25);
+    this.tweens.add({ targets: t, scale: base, duration: 220, ease: 'Back.easeOut' });
   }
 
   private showToast(text: string): void {

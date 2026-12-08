@@ -76,4 +76,30 @@ describe('SaveManager', () => {
     expect(second.isUnlocked('1-2')).toBe(true);
     expect(second.isUnlocked('1-3')).toBe(true);
   });
+
+  it('U switch unlocks everything, then locks back to what was earned', () => {
+    const storage = memoryStorage();
+    const save = new SaveManager(storage);
+    save.unlock('1-2');
+
+    expect(save.toggleAllUnlocked(['1-1', '1-2', '1-3', '1-4'])).toBe(true);
+    expect(save.isUnlocked('1-4')).toBe(true);
+    // The switch survives a reload.
+    expect(new SaveManager(storage).allUnlocked).toBe(true);
+
+    expect(save.toggleAllUnlocked(['1-1', '1-2', '1-3', '1-4'])).toBe(false);
+    expect(save.isUnlocked('1-2')).toBe(true);
+    expect(save.isUnlocked('1-3')).toBe(false);
+    expect(save.isUnlocked('1-4')).toBe(false);
+  });
+
+  it('levels beaten while everything is unlocked stay unlocked after locking', () => {
+    const save = new SaveManager(memoryStorage());
+    save.toggleAllUnlocked(['1-1', '1-2', '1-3']);
+    save.unlock('1-2'); // beat 1-1 with the switch on
+    save.toggleAllUnlocked(['1-1', '1-2', '1-3']);
+
+    expect(save.isUnlocked('1-2')).toBe(true);
+    expect(save.isUnlocked('1-3')).toBe(false);
+  });
 });

@@ -2,51 +2,35 @@ import { Player } from '@/entities/Player';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
- * ┌──────────────────────────────────────────────────────────────────┐
- * │  YOUR CHARACTER LIVES HERE                                       │
- * └──────────────────────────────────────────────────────────────────┘
+ * The hero: a pirate drawn as 100×64 frames (one PNG per frame, separate
+ * left/right drawings) in `public/game/player/`. Frames are loaded and turned
+ * into animations by `src/content/assets.ts`.
  *
- * The hero sheet is 8 frames of 32×32 in this order:
- *
- *   0 idle | 1 2 3 4 run | 5 jump | 6 fall | 7 hurt
- *
- * To use your own art:
- *   1. draw/save a PNG with that exact layout (256×32)
- *   2. load it in PreloadScene:  this.load.spritesheet('my-hero', 'assets/hero.png', { frameWidth: 32, frameHeight: 32 })
- *   3. set `texture: 'my-hero'` below
- *
- * To change abilities, subclass Player and return it from `createPlayer`.
- * docs/EXTENDING.md walks through both.
+ * The hitbox is the torso only, not the sword, so landing on a ledge and
+ * brushing past a hazard both feel fair.
  */
 export interface PlayerSpec {
+  /** Any frame of the hero; sizes the invisible physics sprite. */
   texture: string;
-  body: { width: number; height: number; offsetX: number; offsetY: number };
-  anims: {
-    idle: number[];
-    run: number[];
-    jump: number[];
-    fall: number[];
-    hurt: number[];
-  };
-  runFrameRate: number;
+  /** Hitbox in pixels. Its bottom sits on the frame's bottom (the feet). */
+  body: { width: number; height: number };
+  /** Horizontal distance from the hitbox centre to the frame centre (facing right). */
+  artShiftX: number;
+  /** Vertical nudge of the art relative to the hitbox bottom. */
+  artShiftY: number;
+  /** Draw scale of the art. */
+  scale: number;
 }
 
 export const PLAYER_SPEC: PlayerSpec = {
-  // TODO(workshop): change this to your own spritesheet key (challenge 4).
-  texture: 'hero',
-  body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
-  anims: {
-    idle: [0],
-    run: [1, 2, 3, 4],
-    jump: [5],
-    fall: [6],
-    hurt: [7],
-  },
-  runFrameRate: 12,
+  texture: 'hero-idle-right-0',
+  body: { width: 28, height: 44 },
+  artShiftX: 7,
+  artShiftY: 1,
+  scale: 1,
 };
 
 /** Swap this for your own subclass to change how the hero moves. */
 export function createPlayer(scene: GameScene, x: number, y: number): Player {
-  // TODO(workshop): return your own Player subclass here (challenge 8).
   return new Player(scene, x, y, PLAYER_SPEC);
 }

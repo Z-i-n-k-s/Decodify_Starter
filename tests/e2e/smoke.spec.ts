@@ -44,7 +44,14 @@ async function bootToLevel(page: Page): Promise<void> {
   expect(await activeScenes(page)).toContain('LevelSelect');
 
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(700);
+  // Level 1 opens with the story pictures: skip them.
+  await page.waitForFunction(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    return !!game?.scene.isActive('Story');
+  });
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(900);
 
   const scenes = await activeScenes(page);
   expect(scenes).toContain('Game');
@@ -64,41 +71,36 @@ test('boots, starts 1-1, and survives movement input', async ({ page }) => {
   expect(errors, errors.join('\n')).toEqual([]);
 });
 
-test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page }) => {
+test('finding the 1-1 map fragment unlocks 1-2 and leads into it', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
-  // Move the player onto the goal instead of playing the whole level. This
-  // tests the completion -> save -> next-level path without a long input
-  // sequence that would be brittle.
+  // Move the player onto the map fragment instead of playing the whole level.
+  // This tests the completion -> save -> map screen -> next-level path.
   await page.evaluate(() => {
     const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
     const scene = game.scene.getScene('Game');
-    scene.player.body.reset(scene.level.goal.x, scene.level.goal.y - 30);
+    scene.player.body.reset(scene.level.goal.x, scene.level.goal.y);
   });
 
   await page.waitForFunction(
-    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Map'),
     null,
     { timeout: 8000 },
   );
 
-  const result = await page.evaluate(() => {
-    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
-    const scene = game.scene.getScene('Result');
-    const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
-    return {
-      outcome: scene?.result?.outcome ?? null,
-      unlocked: save?.unlocked ?? [],
-      best: save?.best ?? {},
-    };
-  });
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null'));
+  expect(save?.unlocked ?? []).toContain('1-2');
+  expect(save?.best?.['1-1']).toBeTruthy();
 
-  expect(result.outcome).toBe('complete');
-  expect(result.unlocked).toContain('1-2');
-  expect(result.best['1-1']).toBeTruthy();
-
+  await page.waitForTimeout(900);
   await page.keyboard.press('Enter');
+  // The Level 1 → 2 story plays next: skip it.
+  await page.waitForFunction(() => !!(window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Story'), null, {
+    timeout: 8000,
+  });
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
   await page.waitForFunction(
     () => {
       const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
@@ -109,6 +111,5 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
     { timeout: 8000 },
   );
 
-  expect(await activeScenes(page)).toContain('Hud');
   expect(errors, errors.join('\n')).toEqual([]);
 });

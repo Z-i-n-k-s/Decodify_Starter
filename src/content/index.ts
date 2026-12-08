@@ -1,9 +1,19 @@
 import { registerEntity } from '@/core/Registry';
-import { Coin } from '@/entities/Coin';
-import { Goal } from '@/entities/Goal';
+import { Coin, isPickupKind } from '@/entities/Coin';
+import { Heart } from '@/entities/Heart';
+import { Palm, isPalmVariant } from '@/entities/Palm';
+import { Goal, isGoalVariant } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { Shell } from '@/entities/enemies/Shell';
+import { Crab } from '@/entities/enemies/Crab';
+import { Poker } from '@/entities/enemies/Poker';
+import { Tooth } from '@/entities/enemies/Tooth';
+import { Brute } from '@/entities/enemies/Brute';
+import { isStandKind, Stand } from '@/entities/Stand';
+import { Barrel } from '@/entities/Barrel';
+import { Wreck } from '@/entities/Wreck';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -21,11 +31,70 @@ import { Walker } from '@/entities/enemies/Walker';
 
 /* ------------------------------------------------------------ built-ins */
 
-registerEntity('coin', (scene, spec) => new Coin(scene, spec.x, spec.y));
+// `"kind": "silver" | "gold" | "gem"` picks the pickup; silver by default.
+registerEntity('coin', (scene, spec) =>
+  new Coin(scene, spec.x, spec.y, isPickupKind(spec.kind) ? spec.kind : 'silver'),
+);
+registerEntity('coin.gold', (scene, spec) => new Coin(scene, spec.x, spec.y, 'gold'));
+registerEntity('gem', (scene, spec) => new Coin(scene, spec.x, spec.y, 'gem'));
+
+// Clam turret that spits pearls at the hero.
+// `"facing": "left" | "right" | "auto"`, `"delay"` ms between shots, `"range"` in tiles.
+registerEntity('enemy.shell', (scene, spec) =>
+  new Shell(scene, spec.x, spec.y, {
+    facing: spec.facing === 'left' || spec.facing === 'right' ? spec.facing : 'auto',
+    delay: typeof spec.delay === 'number' ? spec.delay : undefined,
+    range: typeof spec.range === 'number' ? spec.range : undefined,
+  }),
+);
+
+// Crabby: waits, then slowly chases the hero along its plank. Takes 2 hits.
+// `"facing": "left" | "right"` (default left).
+registerEntity('enemy.crab', (scene, spec) => new Crab(scene, spec.x, spec.y, spec.facing === 'right' ? 1 : -1));
+
+// Wooden stand in the flooded hold. `"kind"`: small | medium | long | tall | broken.
+// The plank top lines up with the top of tile (x, y). Optional `"scale"`.
+registerEntity('stand', (scene, spec) =>
+  new Stand(scene, spec.x, spec.y, isStandKind(spec.kind) ? spec.kind : 'medium', typeof spec.scale === 'number' ? spec.scale : undefined),
+);
+
+// Fortress enemies. Poker: spear thrust, 1 hit. Tooth: grabs and bites, 1 hit.
+// Brute: the treasure guard boss, 4 hits, with a health bar.
+registerEntity('enemy.poker', (scene, spec) => new Poker(scene, spec.x, spec.y, spec.facing === 'right' ? 1 : -1));
+registerEntity('enemy.tooth', (scene, spec) => new Tooth(scene, spec.x, spec.y));
+registerEntity('enemy.brute', (scene, spec) => new Brute(scene, spec.x, spec.y));
+
+// Floating barrel: sinks a moment after you land on it, then resurfaces.
+registerEntity('barrel', (scene, spec) => new Barrel(scene, spec.x, spec.y));
+
+// Background shipwreck (scenery). `"scale"`, `"flip"`.
+registerEntity('deco.wreck', (scene, spec) =>
+  new Wreck(scene, spec.x, spec.y, typeof spec.scale === 'number' ? spec.scale : undefined, spec.flip === true),
+);
+
+// Extra life.
+registerEntity('heart', (scene, spec) => new Heart(scene, spec.x, spec.y));
+
+// Scenery: `"variant": "small" | "large" | "left" | "right" | "bg" | "bg-small"`.
+registerEntity('deco.palm', (scene, spec) =>
+  new Palm(scene, spec.x, spec.y, isPalmVariant(spec.variant) ? spec.variant : 'small', spec.flip === true),
+);
 
 registerEntity('enemy.walker', (scene, spec) => new Walker(scene, spec.x, spec.y));
 
-registerEntity('goal', (scene, spec) => new Goal(scene, spec.x, spec.y));
+// `"variant": "map"` (default, levels 1–3) or `"treasure"` (final level).
+registerEntity('goal', (scene, spec) => {
+  const goal = new Goal(
+    scene,
+    spec.x,
+    spec.y,
+    isGoalVariant(spec.variant) ? spec.variant : 'map',
+    typeof spec.fragment === 'number' ? spec.fragment : 1,
+  );
+  // `"locked": true`: chained shut until a boss (the Brute) is beaten.
+  if (spec.locked === true) goal.lock();
+  return goal;
+});
 
 registerEntity('platform.moving', (scene, spec) => {
   return new MovingPlatform(scene, spec.x, spec.y, {

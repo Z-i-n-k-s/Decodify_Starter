@@ -9,6 +9,11 @@ import type { Theme } from '@/types';
 export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
 
+  if (theme.backdrop && scene.textures.exists(theme.backdrop)) {
+    createImageBackdrop(scene, theme.backdrop, widthPx, theme.clouds !== false);
+    return;
+  }
+
   // Sun / moon, pinned to the camera.
   const sun = scene.add
     .graphics()
@@ -44,5 +49,59 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     const y = 70 + ((seed = (seed * 7 + 5) % 11) / 11) * 110;
     clouds.fillEllipse(x, y, 150, 34);
     clouds.fillEllipse(x + 50, y - 12, 100, 30);
+  }
+}
+
+/**
+ * Painted backdrop: the sunset image scaled to the screen height and scrolled
+ * slowly (parallax), plus drifting clouds at two depths.
+ */
+function createImageBackdrop(scene: Phaser.Scene, key: string, widthPx: number, clouds = true): void {
+  const source = scene.textures.get(key).getSourceImage();
+  const scale = GAME.HEIGHT / source.height;
+
+  // A TileSprite repeats horizontally, so any level width is covered.
+  const sky = scene.add
+    .tileSprite(0, 0, GAME.WIDTH, GAME.HEIGHT, key)
+    .setOrigin(0)
+    .setScrollFactor(0)
+    .setDepth(DEPTH.background)
+    .setTileScale(scale, scale);
+  const parallax = 0.12;
+  const follow = () => {
+    sky.tilePositionX = (scene.cameras.main.scrollX * parallax) / scale;
+  };
+  scene.events.on(Phaser.Scenes.Events.UPDATE, follow);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, follow));
+
+  if (!clouds) return;
+  const cloudKeys = ['cloud-1', 'cloud-2', 'cloud-3'].filter((k) => scene.textures.exists(k));
+  if (cloudKeys.length === 0) return;
+
+  let seed = 7;
+  const rand = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const layers = [
+    { factor: 0.2, scale: 1.1, alpha: 0.75, drift: 6 },
+    { factor: 0.35, scale: 1.5, alpha: 0.95, drift: 12 },
+  ];
+  for (const layer of layers) {
+    const span = widthPx * layer.factor + GAME.WIDTH + 400;
+    for (let x = -200; x < span; x += 360 + rand() * 260) {
+      const cloud = scene.add
+        .image(x, 60 + rand() * 230, cloudKeys[Math.floor(rand() * cloudKeys.length)]!)
+        .setScrollFactor(layer.factor, 0)
+        .setScale(layer.scale)
+        .setAlpha(layer.alpha)
+        .setDepth(DEPTH.clouds + layer.factor);
+      // Slow wind: each cloud drifts right and wraps around.
+      scene.tweens.add({
+        targets: cloud,
+        x: cloud.x + 140,
+        duration: (140 / layer.drift) * 1000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
   }
 }

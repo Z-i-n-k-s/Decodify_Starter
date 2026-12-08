@@ -6,7 +6,7 @@
  */
 
 /** The kinds of tile the level loader understands. */
-export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
+export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring' | 'water';
 
 /** A point in **tile** units (fractional values are allowed). */
 export interface TilePoint {
@@ -33,9 +33,9 @@ export interface LevelDef {
   id: string;
   world: number;
   name: string;
-  /** Visual theme. Defaults to `meadow`. */
+  /** Visual theme. Defaults to `island`. */
   theme?: ThemeName;
-  /** Optional override; defaults to GAME.TILE_SIZE (32). */
+  /** Optional override; defaults to GAME.TILE_SIZE (64). */
   tileSize?: number;
   /** Where the player appears, in tile units. */
   playerStart: TilePoint;
@@ -49,7 +49,7 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'island' | 'sunsetSea' | 'shipHold' | 'fortress' | 'sky' | 'night' | 'meadow' | 'cave' | 'dusk';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -58,13 +58,19 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+  /** Optional image backdrop (texture key). Falls back to drawn hills. */
+  backdrop?: string;
+  /** Drifting clouds over the backdrop (default true). Off for indoor levels. */
+  clouds?: boolean;
+  /** Ground tile art: grassy islands (default) or fortress stone. */
+  ground?: 'island' | 'stone';
 }
 
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
   'coins:changed': { coins: number };
-  'lives:changed': { lives: number };
-  'score:changed': { score: number };
+  'lives:changed': { lives: number; delta: number };
+  'score:changed': { score: number; delta: number };
   'level:started': {
     levelId: string;
     name: string;
@@ -76,6 +82,7 @@ export interface GameEvents {
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
+  'audio:muted': { muted: boolean };
   'tuning:changed': { key: string; value: number };
 }
 
