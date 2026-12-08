@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { LIVES } from '@/config/game';
 import { GameState } from '@/systems/GameState';
 
+describe('GameState hearts lost per level', () => {
+  it('counts lost hearts per level and resets on a new run', () => {
+    const state = new GameState();
+    state.startRun('1-1');
+    state.loseLife();
+    state.startLevel('1-2');
+    state.loseLife();
+    state.loseLife();
+    expect(state.hitsByLevel).toEqual({ '1-1': 1, '1-2': 2 });
+    state.startRun('1-1');
+    expect(state.hitsByLevel).toEqual({});
+  });
+});
+
 describe('GameState lives', () => {
   it('starts a run with the starting lives', () => {
     const state = new GameState();

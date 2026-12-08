@@ -26,6 +26,10 @@ export interface AskOptions {
   /** Extra system instructions prepended to the prompt. */
   system?: string;
   temperature?: number;
+  /** Upper bound on the reply length (reasoning models also spend tokens thinking). */
+  maxTokens?: number;
+  /** Extra provider-specific request fields, e.g. `{ reasoning_effort: 'low' }`. */
+  extraBody?: Record<string, unknown>;
 }
 
 interface ChatMessage {
@@ -71,9 +75,11 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
         ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
       },
       body: JSON.stringify({
+        ...options.extraBody,
         model,
         messages,
         temperature: options.temperature ?? 0.7,
+        ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
       }),
       signal: controller.signal,
     });

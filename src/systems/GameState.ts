@@ -21,6 +21,8 @@ export class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  /** Hearts lost per level id in this run (the Level 4 banter teases you about it). */
+  hitsByLevel: Record<string, number> = {};
 
   private snapshot: LevelSnapshot = { coins: 0, score: 0 };
 
@@ -29,6 +31,7 @@ export class GameState {
     this.coins = 0;
     this.score = 0;
     this.currentLevelId = '';
+    this.hitsByLevel = {};
     this.startLevel(levelId);
   }
 
@@ -73,6 +76,9 @@ export class GameState {
   loseLife(): boolean {
     const before = this.lives;
     this.lives = Math.max(0, this.lives - 1);
+    if (this.currentLevelId) {
+      this.hitsByLevel[this.currentLevelId] = (this.hitsByLevel[this.currentLevelId] ?? 0) + 1;
+    }
     bus.emit('lives:changed', { lives: this.lives, delta: this.lives - before });
     return this.lives > 0;
   }
@@ -91,6 +97,7 @@ export class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
+    this.hitsByLevel = {};
     this.snapshot = { coins: 0, score: 0 };
   }
 }

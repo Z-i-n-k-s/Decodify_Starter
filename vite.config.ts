@@ -24,6 +24,9 @@ export default defineConfig(({ mode }) => {
           target: env.FREELLMAPI_URL || 'http://localhost:3001',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/llm/, ''),
+          // The provider key (e.g. Groq) is added here, on the dev server, so
+          // it never reaches the browser or the built bundle. Not VITE_-prefixed.
+          headers: env.GROQ_API_KEY ? { Authorization: `Bearer ${env.GROQ_API_KEY}` } : undefined,
         },
       },
     },

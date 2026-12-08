@@ -66,6 +66,16 @@ export class Brute extends Puppet {
     this.visual.on(Phaser.Animations.Events.ANIMATION_UPDATE, () => this.footstep());
   }
 
+  /** True once the hero has woken it (read by the Level 4 banter). */
+  get awake(): boolean {
+    return this.mode !== 'dormant';
+  }
+
+  /** True after it lost half its health (read by the Level 4 banter). */
+  get isEnraged(): boolean {
+    return this.enraged;
+  }
+
   /* ------------------------------------------------------------- combat */
 
   override isHarmless(): boolean {

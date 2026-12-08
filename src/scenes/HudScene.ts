@@ -6,6 +6,8 @@ import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { SoundToggle } from '@/ui/SoundToggle';
 import { TouchControls } from '@/ui/TouchControls';
+import { BANTER_LEVEL_ID } from '@/ai/banter';
+import { banterMode, type BanterMode } from '@/systems/BanterSystem';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -96,6 +98,27 @@ export class HudScene extends Phaser.Scene {
       .setAlpha(0);
 
     this.refreshStats();
+
+    // Level 4: show judges at a glance whether the crew lines come from the AI.
+    if (this.levelId === BANTER_LEVEL_ID) {
+      const tag = this.add
+        .text(GAME.WIDTH / 2, 50, '', {
+          fontFamily: GAME.FONT,
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#fff6e0',
+          backgroundColor: '#3a2416cc',
+          padding: { x: 10, y: 4 },
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(DEPTH.hud);
+      const show = (mode: BanterMode) => {
+        const label = { ai: 'AI  🟢', loading: 'asking AI…  🟡', classic: 'Classic  ⚪' }[mode];
+        tag.setText(`Crew voices: ${label}`);
+      };
+      show(banterMode());
+      this.unsubscribers.push(bus.on('banter:mode', ({ mode }) => show(mode)));
+    }
 
     this.unsubscribers.push(
       bus.on('coins:changed', () => {

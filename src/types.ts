@@ -84,6 +84,8 @@ export interface GameEvents {
   toast: { text: string };
   'audio:muted': { muted: boolean };
   'tuning:changed': { key: string; value: number };
+  /** Level 4 crew banter: AI lines, hand-written lines, or still asking. */
+  'banter:mode': { mode: 'loading' | 'ai' | 'classic' };
 }
 
 /** Result handed to the ResultScene. */

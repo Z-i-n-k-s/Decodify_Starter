@@ -23,6 +23,8 @@ import { audio } from '@/systems/Audio';
 import { save } from '@/systems/SaveManager';
 import { ANIM, SFX } from '@/content/assets';
 import { TuningPanel } from '@/ui/TuningPanel';
+import { BANTER_LEVEL_ID } from '@/ai/banter';
+import { BanterSystem } from '@/systems/BanterSystem';
 import type { LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
@@ -60,6 +62,8 @@ export class GameScene extends Phaser.Scene {
   private safeStand?: { stand: Stand; x: number };
   private dying = false;
   private tuning?: TuningPanel;
+  /** Level 4 crew banter (AI lines with a hand-written fallback). */
+  private banter?: BanterSystem;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -79,6 +83,7 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
+    const restarting = gameState.currentLevelId === def.id;
     gameState.startLevel(def.id);
     input.clearTransient();
 
@@ -124,7 +129,20 @@ export class GameScene extends Phaser.Scene {
 
     this.bindKeys();
 
+    // Level 4: the traitor crew talks back. Purely decorative, so a failure
+    // here only means no banter, never a broken level.
+    this.banter = undefined;
+    if (def.id === BANTER_LEVEL_ID) {
+      try {
+        this.banter = new BanterSystem(this, { restart: restarting });
+      } catch (error) {
+        console.warn('[banter] could not start:', error);
+      }
+    }
+
     this.events.once('shutdown', () => {
+      this.banter?.destroy();
+      this.banter = undefined;
       audio.releaseScene();
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
@@ -137,6 +155,8 @@ export class GameScene extends Phaser.Scene {
 
     // Live-tunable gravity.
     this.physics.world.gravity.y = TUNING.gravity;
+
+    this.banter?.update();
 
     if (this.finished || this.dying) return;
 
